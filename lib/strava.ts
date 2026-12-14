@@ -133,10 +133,11 @@ export async function fetchActivity(
 }
 
 /**
- * Page through the athlete's full activity list. Sum activities myslf
- * (rather than using /athletes/{id}/stats) because the stats endpoint only
- * counts activities set to "Everyone" visibility — it silently drops private
- * ("Only You"/"Followers") runs. This requires the `activity:read_all` scope.
+ * Page through the athlete's full activity list. We store every activity and
+ * sum them ourselves (rather than using /athletes/{id}/stats) because the
+ * stats endpoint only counts activities set to "Everyone" visibility — it
+ * silently drops private ("Only You"/"Followers") runs. This requires the
+ * `activity:read_all` scope.
  *
  * Used for the one-time import / manual re-sync (npm run db:sync); new
  * activities arrive one at a time through the webhook instead.
