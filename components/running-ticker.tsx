@@ -3,18 +3,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RunningStats } from "@/lib/activities";
 
-// useLayoutEffect on the client, no-op on the server (avoids SSR warning).
-const useIsoLayoutEffect =
-  typeof window !== "undefined" ? useLayoutEffect : useEffect;
-
 const POLL_INTERVAL_MS = 5 * 60 * 1000; // 5 min
 const COUNT_UP_MS = 1500;
 
 function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 function formatKm(value: number): string {
@@ -30,48 +23,49 @@ function easeOut(t: number): number {
 }
 
 /**
- * Animated running-distance ticker. Counts up from `from` to the current
- * year-to-date total on mount, then polls /api/running so a freshly-logged
- * run visibly ticks the number up without a page reload.
+ * Animated running-distance ticker. Counts up from zero to the year-to-date
+ * total on mount, then polls /api/running so a freshly-logged run visibly
+ * ticks the number up without a page reload.
  */
 export function RunningTicker({ initial }: { initial: RunningStats }) {
   const [stats, setStats] = useState<RunningStats>(initial);
   // Initialise to the real value so server-render / no-JS shows the true
   // number; the count-up (below) resets to 0 on the client before paint.
   const [display, setDisplay] = useState<number>(initial.ytdKm);
-  const rafRef = useRef<number | null>(null);
+  // The number currently on screen, where the next count-up starts from.
+  // 0 before mount, so the first count-up starts from zero.
+  const shownRef = useRef(0);
 
-  // Animate `display` from its current value to `target`.
-  function animateTo(from: number, target: number) {
-    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+  // Count up to the YTD total on mount, and again whenever a poll brings a
+  // new total. A layout effect, so the reset to 0 happens before paint.
+  useLayoutEffect(() => {
+    const from = shownRef.current;
+    const target = stats.ytdKm;
+    const show = (value: number) => {
+      shownRef.current = value;
+      setDisplay(value);
+    };
 
     if (prefersReducedMotion() || from === target) {
-      setDisplay(target);
+      show(target);
       return;
     }
 
-    setDisplay(from); // start exactly at `from`, no first-frame flash
+    show(from); // start exactly at `from`, no first-frame flash
     const start = performance.now();
+    let frame = 0;
     const tick = (now: number) => {
       const t = Math.min((now - start) / COUNT_UP_MS, 1);
-      setDisplay(from + (target - from) * easeOut(t));
+      show(from + (target - from) * easeOut(t));
       if (t < 1) {
-        rafRef.current = requestAnimationFrame(tick);
+        frame = requestAnimationFrame(tick);
       }
     };
-    rafRef.current = requestAnimationFrame(tick);
-  }
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [stats.ytdKm]);
 
-  // Count up from zero on first mount (client only, before paint).
-  useIsoLayoutEffect(() => {
-    animateTo(0, initial.ytdKm);
-    return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Poll for updates; re-animate when the YTD total changes.
+  // Poll for updates, and check again when the tab becomes visible.
   useEffect(() => {
     let cancelled = false;
 
@@ -80,11 +74,7 @@ export function RunningTicker({ initial }: { initial: RunningStats }) {
         const res = await fetch("/api/running", { cache: "no-store" });
         if (!res.ok) return;
         const next = (await res.json()) as RunningStats;
-        if (cancelled) return;
-        setStats((prev) => {
-          if (next.ytdKm !== prev.ytdKm) animateTo(prev.ytdKm, next.ytdKm);
-          return next;
-        });
+        if (!cancelled) setStats(next);
       } catch {
         // Transient network errors are ignored; the next poll will retry.
       }
@@ -100,7 +90,6 @@ export function RunningTicker({ initial }: { initial: RunningStats }) {
       clearInterval(id);
       document.removeEventListener("visibilitychange", onFocus);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const updated = new Date(stats.updatedAt).toLocaleString("en-GB", {
