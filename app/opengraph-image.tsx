@@ -42,7 +42,7 @@ export default function OpenGraphImage() {
           </div>
         </div>
         <div style={{ display: "flex", fontSize: 28, color: "#38bdf8" }}>
-          christianstensoe.com
+          {new URL(site.url).host}
         </div>
       </div>
     ),

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { site } from "@/lib/cv";
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -19,11 +20,11 @@ export function Header() {
       <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-6">
         <Link
           href="/"
-          aria-label="Christian Stensøe — home"
+          aria-label={`${site.name} — home`}
           className="font-semibold tracking-tight"
         >
           <span className="hidden sm:inline" aria-hidden="true">
-            Christian Stensøe
+            {site.name}
           </span>
           <span className="sm:hidden" aria-hidden="true">
             CS
