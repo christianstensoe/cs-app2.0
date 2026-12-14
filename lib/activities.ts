@@ -52,7 +52,7 @@ export function upsertActivity(a: StravaActivity) {
   `;
 }
 
-export function deleteActivity(id: number) {
+function deleteActivity(id: number) {
   return sql()`DELETE FROM activities WHERE id = ${id}`;
 }
 
